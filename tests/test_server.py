@@ -53,6 +53,28 @@ async def test_sockjs_frontendmessage(server, client):
         assert len(proc.get_children()) == 1
 
 
+
+async def test_rapid_command_switching(server, client):
+    proc = server("testdata/ex1/var/log/1.log")
+
+    def msg(command, script):
+        return json.dumps({
+            "command": command,
+            "script": script,
+            "entry": {"path": "testdata/ex1/var/log/1.log"},
+            "nlines": 10,
+        })
+
+    async with client.ws_connect("http://localhost/ws/0/0/websocket") as ws:
+        # Switch commands without waiting, so that some are replaced while
+        # they are still starting. Every replaced process must be stopped.
+        for i in range(20):
+            await ws.send_json([msg("grep", str(i)) if i % 2 else msg("tail", None)])
+        await ws.send_json([msg("tail", None)])
+        await asyncio.sleep(1)
+
+        assert len(proc.get_children()) == 1
+
 async def get_sockjs_response(ws):
     assert (await ws.receive()).data == "o"
     res = (await ws.receive()).data[1:]
