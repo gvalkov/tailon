@@ -51,11 +51,15 @@ jobs:
       run: go test -v .
 
     - name: Install test dependencies
-      run: python -m pip install -r tests/requirements.txt
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y gawk
+        python -m pip install -r tests/requirements.txt
+        python -m playwright install --with-deps chromium
 
-    - name: Integration tests
+    - name: Integration and browser tests
       working-directory: tests
-      run: python -m pytest -v
+      run: python -m pytest -v -rs
 
     - name: Run GoReleaser
       uses: goreleaser/goreleaser-action@v6
