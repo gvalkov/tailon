@@ -113,6 +113,22 @@ func wsWriter(session sockjs.Session, messages chan string, done <-chan struct{}
 	var procA *exec.Cmd
 	var procB *cmd.Cmd
 
+	// Closed to tell the streaming goroutine to stop; it closes streamDone when it has returned.
+	var stop chan struct{}
+	var streamDone chan struct{}
+
+	// Stops the running pipeline and waits until nothing more from it can reach the client.
+	stopStream := func() {
+		if stop == nil {
+			return
+		}
+		close(stop)
+		killProcs(procA, procB)
+		<-streamDone
+		stop, streamDone = nil, nil
+		procA, procB = nil, nil
+	}
+
 	cmdOptions := cmd.Options{Buffered: false, Streaming: true}
 
 	for {
@@ -134,7 +150,7 @@ func wsWriter(session sockjs.Session, messages chan string, done <-chan struct{}
 					continue
 				}
 
-				killProcs(procA, procB)
+				stopStream()
 
 				// Check if the command is using another command for stdin.
 				stdinSource := config.CommandSpecs[msgJSON.Command].Stdin
@@ -150,11 +166,19 @@ func wsWriter(session sockjs.Session, messages chan string, done <-chan struct{}
 				procB = cmd.NewCmdOptions(cmdOptions, actionB[0], actionB[1:]...)
 				log.Print("Running command: ", actionB)
 
+				if procA != nil {
+					procB.Stdin, _ = procA.StdoutPipe()
+					if err := procA.Start(); err != nil {
+						log.Print("error: ", err)
+					}
+				}
+
 				// Start streaming procB's stdout and stderr to the client.
-				go streamOutput(procA, procB, session)
+				stop, streamDone = make(chan struct{}), make(chan struct{})
+				go streamOutput(procB, session, stop, streamDone)
 			}
 		case <-done:
-			killProcs(procA, procB)
+			stopStream()
 			return
 		}
 	}
@@ -183,32 +207,53 @@ func expandCommandArgs(action []string, cmd FrontendCommand) []string {
 	return res
 }
 
-// Goroutine that streams command stdout and stderr to the client.
-func streamOutput(procA *exec.Cmd, procB *cmd.Cmd, session sockjs.Session) {
-	if procA != nil {
-		procB.Stdin, _ = procA.StdoutPipe()
-		procA.Start()
+// Goroutine that streams command stdout and stderr to the client. It returns
+// when stop is closed or when the command ends, and closes finished on return.
+func streamOutput(procB *cmd.Cmd, session sockjs.Session, stop <-chan struct{}, finished chan<- struct{}) {
+	defer close(finished)
+
+	send := func(stream, line string) {
+		data, _ := json.Marshal([]string{stream, line})
+		session.Send(string(data))
 	}
 
-	statusChan := procB.Start()
+	procB.Start()
 
 	for {
+		// Once stop is closed, forward nothing more, even if output is waiting.
 		select {
+		case <-stop:
+			return
+		default:
+		}
+
+		select {
+		case <-stop:
+			return
 		case line := <-procB.Stdout:
-			msg := []string{"o", line}
-			data, _ := json.Marshal(msg)
-			session.Send(string(data))
+			send("o", line)
 		case line := <-procB.Stderr:
-			msg := []string{"e", line}
-			data, _ := json.Marshal(msg)
-			session.Send(string(data))
-		case <-statusChan:
+			send("e", line)
+		case <-procB.Done():
+			// Forward what the command wrote before it ended.
+			for {
+				select {
+				case <-stop:
+					return
+				case line := <-procB.Stdout:
+					send("o", line)
+				case line := <-procB.Stderr:
+					send("e", line)
+				default:
+					return
+				}
+			}
 		}
 	}
 }
 
 func killProcs(procA *exec.Cmd, procB *cmd.Cmd) {
-	if procA != nil {
+	if procA != nil && procA.Process != nil {
 		log.Printf("Stopping pid %d", procA.Process.Pid)
 		procA.Process.Kill()
 		procA.Wait()
@@ -219,6 +264,14 @@ func killProcs(procA *exec.Cmd, procB *cmd.Cmd) {
 		if procB.Stdin != nil {
 			procB.Stdin.Close()
 		}
-		procB.Stop()
+		// Stop does nothing until the process has started, so repeat it until the command is done.
+		for {
+			procB.Stop()
+			select {
+			case <-procB.Done():
+				return
+			case <-time.After(50 * time.Millisecond):
+			}
+		}
 	}
 }
