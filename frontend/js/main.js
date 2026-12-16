@@ -105,7 +105,13 @@ const app = createApp({
             } else {
                 var stream = data[0];
                 var line = data[1];
-                this.$refs.logview.write(stream, line);
+                if (stream === "clear") {
+                    // Sent by the server when it starts a new command: drop anything
+                    // that arrived from the previous one.
+                    this.clearLogview();
+                } else {
+                    this.$refs.logview.write(stream, line);
+                }
             }
         },
         refreshFiles: function () {

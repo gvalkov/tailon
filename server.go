@@ -152,6 +152,9 @@ func wsWriter(session sockjs.Session, messages chan string, done <-chan struct{}
 
 				stopStream()
 
+				// Everything sent after this belongs to the new command.
+				session.Send(`["clear", ""]`)
+
 				// Check if the command is using another command for stdin.
 				stdinSource := config.CommandSpecs[msgJSON.Command].Stdin
 				if stdinSource != "" {
