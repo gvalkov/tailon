@@ -1,0 +1,4 @@
+/* Third-party styles, bundled into dist/3rdparty.css. */
+@import "normalize.css/normalize.css";
+@import "vue-multiselect/dist/vue-multiselect.min.css";
+@import "vue-loading-overlay/dist/css/index.css";

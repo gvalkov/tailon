@@ -1,4 +1,3 @@
-CMD_CLEANCSS   := node_modules/clean-css-cli/bin/cleancss
 CMD_NODESASS   := node_modules/sass/sass.js
 
 BUILD ?= prod
@@ -34,7 +33,7 @@ clean:
 	@-rm -fv $(ALL_TARGETS) dist/*.map
 
 watch:
-	@echo $(JS) $(CSS) $(EXTERNAL_CSS) | tr ' ' '\n' | entr $(MAKE)
+	@echo $(JS) $(CSS) css/3rdparty.css $(EXTERNAL_CSS) | tr ' ' '\n' | entr $(MAKE)
 
 du:
 	@du -hs dist/* | sort -h
@@ -42,8 +41,8 @@ du:
 $(DISTDIR)/main.js: $(JS)
 	npx esbuild --bundle $(ESBUILD_ARGS) --outdir=dist/ js/main.js
 
-$(DISTDIR)/3rdparty.css: $(EXTERNAL_CSS)
-	$(CMD_CLEANCSS) $(EXTERNAL_CSS) > $@
+$(DISTDIR)/3rdparty.css: css/3rdparty.css $(EXTERNAL_CSS)
+	npx esbuild --bundle $(ESBUILD_ARGS) --legal-comments=inline --outfile=$@ css/3rdparty.css
 
 $(DISTDIR)/main.css: $(CSS)
 	$(CMD_NODESASS) --quiet $(SCSS_ARGS) scss/main.scss:$@
