@@ -23,7 +23,7 @@ export default {
     methods: {
         clearLines: function () {
             this.$el.innerHTML = "";
-            (this.history = []), (this.lastSpan = null);
+            ((this.history = []), (this.lastSpan = null));
         },
         toggleWrapLines: function (val) {
             this.$el.classList.toggle("log-view-wrapped", val);

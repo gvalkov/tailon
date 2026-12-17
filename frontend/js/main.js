@@ -55,7 +55,7 @@ const app = createApp({
                 return this.file.path.split("/").at(-1);
             }
             return "#";
-        }
+        },
     },
     methods: {
         clearLogview: function () {
