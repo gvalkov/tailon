@@ -10,7 +10,7 @@ dev:
 test:
 	go test -v
 
-test-int: 
+test-int:
 	cd tests && .venv/bin/pytest -v
 
 frontend:

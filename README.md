@@ -87,7 +87,8 @@ specifier overwrites the parent directory of each matched file in the UI.
 
   tailon "/var/log/apache/*.log" "alias=nginx,/var/log/nginx/*.log"
 
-If a directory is given, all files under it are served recursively.
+If a directory is given (with a trailing slash), all files under it are
+served recursively.
 
   tailon /var/log/apache/ /var/log/nginx/
 

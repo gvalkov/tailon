@@ -44,7 +44,8 @@ specifier overwrites the parent directory of each matched file in the UI.
 
   tailon "/var/log/apache/*.log" "alias=nginx,/var/log/nginx/*.log"
 
-If a directory is given, all files under it are served recursively.
+If a directory is given (with a trailing slash), all files under it are
+served recursively.
 
   tailon /var/log/apache/ /var/log/nginx/
 
@@ -174,6 +175,9 @@ func parseFileSpec(spec string) (FileSpec, error) {
 		if os.IsNotExist(err) || stat.Mode().IsRegular() {
 			filespec.Type = "file"
 		} else if stat.Mode().IsDir() {
+			if !strings.HasSuffix(path, "/") {
+				return filespec, fmt.Errorf("directory path must end with '/'")
+			}
 			filespec.Type = "dir"
 		}
 	}
@@ -280,7 +284,7 @@ func main() {
 	config.RelativeRoot = strings.TrimRight(config.RelativeRoot, "/") + "/"
 
 	// Handle command-line file specs.
-	filespecs := make([]FileSpec, len(flag.Args()))
+	filespecs := make([]FileSpec, 0, len(flag.Args()))
 	for _, spec := range flag.Args() {
 		if filespec, err := parseFileSpec(spec); err != nil {
 			fmt.Fprintf(os.Stderr, "Error parsing argument '%s': %s\n", spec, err)

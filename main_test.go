@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -24,6 +26,11 @@ func TestCliFileSpec(t *testing.T) {
 	a, b = "alias=1,group=\"a b\",/var/log/", FileSpec{"/var/log/", "dir", "1", "a b"}
 	if res, err := parseFileSpec(a); err != nil || res != b {
 		t.Fatalf("%s != %s", b, res)
+	}
+
+	a = "alias=1,group=\"a b\",/var/log"
+	if _, err := parseFileSpec(a); err == nil {
+		t.Fatalf("expected error for directory without trailing slash")
 	}
 }
 
@@ -79,5 +86,54 @@ func TestListingFile(t *testing.T) {
 	}
 	if lst["b"][0].Alias != "b.log" || !lst["b"][0].Exists {
 		t.Fatal()
+	}
+}
+
+func TestListingDir(t *testing.T) {
+	spec, _ := parseFileSpec("testdata/ex1/var/log/")
+	lst := createListing([]FileSpec{spec})
+
+	if len(lst["__default__"]) != 4 {
+		t.Fatalf("len(%#v) != 4\n", lst)
+	}
+	aliases := getAliases(lst["__default__"])
+	expect := `["testdata/ex1/var/log/1.log" "testdata/ex1/var/log/2.log" "testdata/ex1/var/log/3.log" "testdata/ex1/var/log/4.log"]`
+	if fmt.Sprintf("%q", aliases) != expect {
+		t.Fatalf("%q != %q", aliases, expect)
+	}
+	for _, entry := range lst["__default__"] {
+		if !fileAllowed(entry.Path) {
+			t.Fatalf("%s is not allowed", entry.Path)
+		}
+	}
+
+	spec, _ = parseFileSpec("alias=logs,group=dir,testdata/ex1/var/log/")
+	lst = createListing([]FileSpec{spec})
+
+	aliases = getAliases(lst["dir"])
+	expect = `["logs/1.log" "logs/2.log" "logs/3.log" "logs/4.log"]`
+	if fmt.Sprintf("%q", aliases) != expect {
+		t.Fatalf("%q != %q", aliases, expect)
+	}
+}
+
+func TestListingDirRecursive(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"a.log", "sub/b.log"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("line\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	spec, _ := parseFileSpec("alias=logs," + dir + "/")
+	lst := createListing([]FileSpec{spec})
+
+	aliases := getAliases(lst["__default__"])
+	expect := fmt.Sprintf("[%q %q]", "logs/a.log", "logs/sub/b.log")
+	if fmt.Sprintf("%q", aliases) != expect {
+		t.Fatalf("%q != %q", aliases, expect)
 	}
 }

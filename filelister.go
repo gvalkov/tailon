@@ -67,6 +67,34 @@ func createListing(filespecs []FileSpec) map[string][]*ListEntry {
 				res[group] = append(res[group], entry)
 				allFiles[entry.Path] = true
 			}
+		case "dir":
+			filepath.WalkDir(spec.Path, func(p string, d os.DirEntry, err error) error {
+				if err != nil || d.IsDir() {
+					return nil
+				}
+				entry := fileInfo(p)
+				if spec.Alias != "" {
+					rel, err := filepath.Rel(spec.Path, p)
+					if err != nil {
+						rel = filepath.Base(p)
+					}
+					entry.Alias = path.Join(spec.Alias, filepath.ToSlash(rel))
+				} else {
+					cwd, _ := os.Getwd()
+					abs, err := filepath.Abs(entry.Path)
+					if err == nil {
+						if rel, err := filepath.Rel(cwd, abs); err == nil {
+							entry.Alias = filepath.ToSlash(rel)
+						}
+					}
+					if entry.Alias == "" {
+						entry.Alias = filepath.ToSlash(entry.Path)
+					}
+				}
+				res[group] = append(res[group], entry)
+				allFiles[entry.Path] = true
+				return nil
+			})
 		}
 	}
 
