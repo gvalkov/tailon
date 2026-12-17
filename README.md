@@ -243,10 +243,14 @@ tests which you can run with `cd tests; pytest`. Alternatively, you can run both
 with `make test test-int`.
 
 The integration tests are written in Python and use `pytest` and `aiohttp` to
-interact with a running `tailon` instance.
+interact with a running `tailon` instance. The browser tests in
+`tests/test_browser.py` use [Playwright] to drive the web interface in headless
+Chromium, and are skipped when Playwright is not installed. The awk test runs
+only when `awk` is GNU awk. All of them expect a `tailon` binary in the project
+root (`make prod` or `go build`).
 
 ```shell
-make test/.venv  # run once to set up virtualenv and dependencies
+make tests/.venv  # run once to set up the virtualenv, dependencies and Chromium
 make test-int
 ```
 
@@ -298,5 +302,6 @@ Tailon is released under the terms of the [Apache 2.0 License].
 [log.io]:    http://logio.org/
 [rtail]:     http://rtail.org/
 [this icon]: http://www.iconfinder.com/icondetails/15150/48/terminal_icon
+[Playwright]: https://playwright.dev/python/
 [sandbox]:   http://www.gnu.org/software/gawk/manual/html_node/Options.html#index-g_t_0040code_007b_002dS_007d-option-277
 [Apache 2.0 License]: LICENSE

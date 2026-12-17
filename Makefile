@@ -31,6 +31,7 @@ README.md:
 tests/.venv:
 	[ ! -d $@ ] && python3 -m venv $@
 	$@/bin/pip install -r tests/requirements.txt
+	$@/bin/playwright install chromium
 
 tests/requirements.txt: tests/requirements.in
 	pip-compile $< > $@

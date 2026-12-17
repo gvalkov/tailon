@@ -73,14 +73,16 @@ const app = createApp({
             console.log("connected to backend");
             this.isConnected = true;
             this.refreshFiles();
+
+            // After a reconnect, resume the command that was running before.
+            if (this.file) {
+                this.notifyBackend();
+            }
         },
         onBackendClose: function () {
             console.log("disconnected from backend");
             this.isConnected = false;
-            backendConnect = this.backendConnect;
-            window.setTimeout(function () {
-                backendConnect();
-            }, 1000);
+            window.setTimeout(this.backendConnect, 1000);
         },
         onBackendMessage: function (message) {
             var data = JSON.parse(message.data);
@@ -105,7 +107,13 @@ const app = createApp({
             } else {
                 var stream = data[0];
                 var line = data[1];
-                this.$refs.logview.write(stream, line);
+                if (stream === "clear") {
+                    // Sent by the server when it starts a new command: drop anything
+                    // that arrived from the previous one.
+                    this.clearLogview();
+                } else {
+                    this.$refs.logview.write(stream, line);
+                }
             }
         },
         refreshFiles: function () {
