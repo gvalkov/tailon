@@ -128,8 +128,18 @@ func parseTomlConfig(config string) (*toml.Tree, map[string]CommandSpec) {
 
 	commands := make(map[string]CommandSpec)
 
-	cfgCommands := cfg.Get("commands").(*toml.Tree).ToMap()
-	for key, value := range cfgCommands {
+	if !cfg.Has("commands") {
+		defaults, err := toml.Load(defaultTomlConfig)
+		if err != nil {
+			log.Fatal("Error parsing default config: ", err)
+		}
+		cfg.Set("commands", defaults.Get("commands"))
+	}
+	cfgCommands, ok := cfg.Get("commands").(*toml.Tree)
+	if !ok {
+		log.Fatal("Error parsing config: commands must be a table")
+	}
+	for key, value := range cfgCommands.ToMap() {
 		command := CommandSpec{}
 		err := mapstructure.Decode(value, &command)
 		if err != nil {

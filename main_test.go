@@ -138,6 +138,27 @@ func TestListingDirRecursive(t *testing.T) {
 	}
 }
 
+func TestConfigWithoutCommands(t *testing.T) {
+	const settings = `
+listen-addr = ["localhost:9000"]
+relative-root = "/logs"
+allow-download = false
+allow-commands = ["tail"]
+`
+	cfg := makeConfig(settings)
+	if cfg.RelativeRoot != "/logs" || cfg.AllowDownload || len(cfg.AllowCommandNames) != 1 || cfg.AllowCommandNames[0] != "tail" {
+		t.Fatalf("unexpected settings: %+v", cfg)
+	}
+	if tail := cfg.CommandSpecs["tail"]; len(tail.Action) == 0 || tail.Action[0] != "tail" {
+		t.Fatalf("expected the default tail command, got %+v", tail)
+	}
+
+	empty := makeConfig(settings + "[commands]\n")
+	if len(empty.CommandSpecs) != 0 {
+		t.Fatalf("explicitly empty commands should stay empty: %+v", empty.CommandSpecs)
+  }
+}
+
 func TestCliFileSpecStatError(t *testing.T) {
 	// A NUL byte forces Lstat to fail even when the tests run as root.
 	if _, err := parseFileSpec("alias=logs,invalid\x00path"); err == nil || os.IsNotExist(err) {
