@@ -156,5 +156,12 @@ allow-commands = ["tail"]
 	empty := makeConfig(settings + "[commands]\n")
 	if len(empty.CommandSpecs) != 0 {
 		t.Fatalf("explicitly empty commands should stay empty: %+v", empty.CommandSpecs)
+  }
+}
+
+func TestCliFileSpecStatError(t *testing.T) {
+	// A NUL byte forces Lstat to fail even when the tests run as root.
+	if _, err := parseFileSpec("alias=logs,invalid\x00path"); err == nil || os.IsNotExist(err) {
+		t.Fatalf("expected a file lookup error, got %v", err)
 	}
 }

@@ -182,8 +182,10 @@ func parseFileSpec(spec string) (FileSpec, error) {
 		filespec.Type = "glob"
 	} else {
 		stat, err := os.Lstat(path)
-		if os.IsNotExist(err) || stat.Mode().IsRegular() {
+		if os.IsNotExist(err) {
 			filespec.Type = "file"
+		} else if err != nil {
+			return filespec, err
 		} else if stat.Mode().IsDir() {
 			if !strings.HasSuffix(path, "/") {
 				return filespec, fmt.Errorf("directory path must end with '/'")
